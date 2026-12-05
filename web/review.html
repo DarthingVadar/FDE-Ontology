@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>人工审核 · OntologyWorkshop</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">OW</div>
+        <div><strong>OntologyWorkshop</strong><span>无人机制造业务本体</span></div>
+      </div>
+      <nav class="nav">
+        <a href="/" data-page="ask"><span class="nav-ico">◍</span>智能体问答</a>
+        <a href="/ontology.html" data-page="ontology"><span class="nav-ico">◈</span>本体能力</a>
+        <a href="/kg.html" data-page="kg"><span class="nav-ico">⌘</span>知识图谱</a>
+        <a href="/dashboard.html" data-page="dashboard"><span class="nav-ico">▤</span>指标驾驶舱</a>
+        <a href="/review.html" data-page="review"><span class="nav-ico">✓</span>人工审核</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="side-chip" id="sideStatus">连接中…</div>
+        <a class="side-link" href="/docs" target="_blank" rel="noopener">API 文档 ↗</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="navToggle" aria-label="打开导航">☰</button>
+        <div>
+          <h1>人工审核（PMC 签发）</h1>
+          <div class="sub">对外答复须签发 · 提交与审批都落哈希链审计</div>
+        </div>
+        <div class="chips" id="statusChips"></div>
+      </header>
+
+      <div class="content">
+        <div class="stack">
+          <div class="row">
+            <button class="btn small primary" data-status="pending">待签发</button>
+            <button class="btn small" data-status="approved">已通过</button>
+            <button class="btn small" data-status="rejected">已驳回</button>
+            <button class="btn small" data-status="">全部</button>
+            <span class="spacer grow"></span>
+            <span class="chip" id="auditChip"><b>审计链</b> 校验中…</span>
+            <button class="btn small" id="reload">刷新</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><h2>审核队列</h2><span class="spacer"></span><span class="section-note" id="queueNote"></span></div>
+              <div class="card-pad" id="queue" style="max-height:62vh;overflow:auto">
+                <div class="section-note">加载中…</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h2>审核单详情</h2><span class="spacer"></span><span class="section-note">审核对象为服务端记录的答复，不可被前端改写</span></div>
+              <div class="card-pad" id="detail">
+                <div class="section-note">从左侧选一张单子。</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>审计日志</h2><span class="spacer"></span><span class="section-note">每条含上一条哈希，可校验是否被篡改</span></div>
+            <div class="card-pad" style="padding-top:8px"><table class="data" id="auditTable"></table></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/common.js"></script>
+  <script src="/review.js"></script>
+</body>
+</html>

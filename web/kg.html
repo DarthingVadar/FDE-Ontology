@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>知识图谱 · OntologyWorkshop</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">OW</div>
+        <div><strong>OntologyWorkshop</strong><span>无人机制造业务本体</span></div>
+      </div>
+      <nav class="nav">
+        <a href="/" data-page="ask"><span class="nav-ico">◍</span>智能体问答</a>
+        <a href="/ontology.html" data-page="ontology"><span class="nav-ico">◈</span>本体能力</a>
+        <a href="/supplychain.html" data-page="supplychain"><span class="nav-ico">⇄</span>供应链本体</a>
+        <a href="/kg.html" data-page="kg"><span class="nav-ico">⌘</span>知识图谱</a>
+        <a href="/dashboard.html" data-page="dashboard"><span class="nav-ico">▤</span>指标驾驶舱</a>
+        <a href="/review.html" data-page="review"><span class="nav-ico">✓</span>人工审核</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="side-chip" id="sideStatus">连接中…</div>
+        <a class="side-link" href="/docs" target="_blank" rel="noopener">API 文档 ↗</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="navToggle" aria-label="打开导航">☰</button>
+        <div>
+          <h1>知识图谱</h1>
+          <div class="sub">按组成结构展开 BOM 子图 · 点击节点查看实体事实</div>
+        </div>
+        <div class="chips" id="statusChips"></div>
+      </header>
+
+      <div class="content">
+        <div class="kg-layout" style="height:calc(100vh - 132px)">
+          <section class="card kg-canvas-wrap">
+            <div class="kg-toolbar">
+              <div class="field" style="min-width:220px">
+                <label>产品</label>
+                <select class="select" id="kgProduct"></select>
+              </div>
+              <div class="field">
+                <label>或物料编码</label>
+                <input class="input" id="kgCode" placeholder="MT000569" />
+              </div>
+              <div class="field">
+                <label>向下层数</label>
+                <select class="select" id="kgDepth">
+                  <option value="1">1 层</option>
+                  <option value="2" selected>2 层</option>
+                  <option value="3">3 层</option>
+                  <option value="4">4 层</option>
+                  <option value="5">5 层</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>节点上限</label>
+                <select class="select" id="kgMax">
+                  <option value="40">40</option>
+                  <option value="80" selected>80</option>
+                  <option value="160">160</option>
+                  <option value="300">300</option>
+                </select>
+              </div>
+              <button class="btn primary" id="kgRender">渲染</button>
+              <button class="btn" id="kgReset">重置视图</button>
+              <span class="spacer grow"></span>
+              <span class="section-note" id="kgCounts"></span>
+            </div>
+            <svg id="kgSvg" class="kg-canvas" role="img" aria-label="BOM 子图"></svg>
+            <div class="kg-legend">
+              <span><i style="background:#16305f"></i>产品</span>
+              <span><i style="background:#0d9488"></i>自制件</span>
+              <span><i style="background:#ea580c"></i>外购物料</span>
+              <span><i style="background:#6d28d9"></i>需求预测</span>
+              <span class="muted">滚轮缩放 · 拖拽平移 · 点击节点看详情</span>
+            </div>
+          </section>
+
+          <aside class="card kg-detail">
+            <div class="side-head"><h2>节点详情</h2><span class="spacer"></span><span class="section-note" id="kgDetailHint">点击图中节点</span></div>
+            <div class="kg-detail-body" id="kgDetail">
+              <div class="section-note">选择产品或输入物料编码后渲染；点击任意节点，这里显示它的类型、库存、状态、上下级与用量。</div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/common.js"></script>
+  <script src="/kg.js"></script>
+</body>
+</html>

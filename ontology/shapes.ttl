@@ -1,0 +1,237 @@
+# SHACL 形状：校验 ontology/data.ttl 是否与本体的概念约束一致
+# 目标：把"结构错误"挡在查询之前（编码格式、库存归属、叶子判定、枚举单值、用量完备）。
+# 约定：只校验结构与类型；"数量是否正确""状态是否该是这个值"属业务规则，不在这里判。
+
+@prefix oa:    <https://ontologyworkshop.example.org/oa#> .
+@prefix oash:  <https://ontologyworkshop.example.org/shapes#> .
+@prefix sh:    <http://www.w3.org/ns/shacl#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+
+### ------------------------------------------------------------ 物料主数据
+
+oash:MaterialShape
+    a sh:NodeShape ;
+    sh:targetClass oa:Material ;
+    sh:property [
+        sh:path oa:materialCode ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^(PR|MT)[0-9]{6}$" ;
+        sh:message "物料编码必须恰好 1 个，且为 PR/MT + 6 位数字"@zh
+    ] ;
+    sh:property [
+        sh:path oa:materialName ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "物料必须有且只有 1 个名称"@zh
+    ] ;
+    sh:property [
+        sh:path oa:unitName ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "物料必须有且只有 1 个计量单位"@zh
+    ] ;
+    sh:property [
+        sh:path oa:materialLevel ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:in ( 1 2 3 4 5 ) ;
+        sh:message "物料层级必须是 1~5 的整数（产品为 1）"@zh
+    ] ;
+    sh:property [
+        sh:path oa:hasStock ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "每个物料必须恰好挂 1 个库存节点"@zh
+    ] ;
+    sh:property [
+        sh:path oa:hasStatus ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class oa:MaterialStatus ;
+        sh:message "每个物料必须恰好有 1 个状态，且取自 7 值枚举"@zh
+    ] .
+
+# 制造方式标签：互斥且穷尽（业务方 2026-12-05：两个标签不能命中同一物料）
+oash:MaterialPartitionShape
+    a sh:NodeShape ;
+    sh:targetClass oa:Material ;
+    sh:name "制造方式标签互斥且穷尽"@zh ;
+    sh:xone (
+        [ sh:path rdf:type ; sh:hasValue oa:InHouseItem ]
+        [ sh:path rdf:type ; sh:hasValue oa:PurchasedItem ]
+    ) .
+
+### ------------------------------------------------------------ 产品
+
+oash:ProductShape
+    a sh:NodeShape ;
+    sh:targetClass oa:Product ;
+    sh:property [
+        sh:path oa:materialCode ;
+        sh:pattern "^PR[0-9]{6}$" ;
+        sh:message "产品编码必须以 PR 开头"@zh
+    ] ;
+    sh:property [
+        sh:path oa:hasParentMaterial ;
+        sh:maxCount 0 ;
+        sh:message "产品是结构根，不得有上级物料"@zh
+    ] ;
+    sh:property [
+        sh:path oa:hasStock ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class oa:FinishedStock ;
+        sh:message "产品必须挂成品库存"@zh
+    ] .
+
+### ------------------------------------------------------------ 制造方式
+
+oash:InHouseShape
+    a sh:NodeShape ;
+    sh:targetClass oa:InHouseItem ;
+    sh:property [
+        sh:path oa:hasChildMaterial ;
+        sh:minCount 1 ;
+        sh:message "自制件必须有下级物料（自制件不含叶子）"@zh
+    ] .
+
+oash:PurchasedShape
+    a sh:NodeShape ;
+    sh:targetClass oa:PurchasedItem ;
+    sh:property [
+        sh:path oa:hasChildMaterial ;
+        sh:maxCount 0 ;
+        sh:message "外购物料是叶子，不得带下级（业务方 2026-12-05）"@zh
+    ] ;
+    sh:property [
+        sh:path oa:poIssued ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:boolean ;
+        sh:message "外购物料必须恰好有 1 个「是否已下采购PO」"@zh
+    ] ;
+    sh:property [
+        sh:path oa:transitEta ;
+        sh:datatype xsd:date ;
+        sh:maxCount 1 ;
+        sh:message "在途预计到货日必须是 xsd:date"@zh
+    ] .
+
+### ------------------------------------------------------------ 库存
+
+oash:StockShape
+    a sh:NodeShape ;
+    sh:targetClass oa:Stock ;
+    sh:property [
+        sh:path oa:stockQty ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 0 ;
+        sh:message "库存必须恰好有 1 个非负整数数量"@zh
+    ] .
+
+# 非产品：必须有上级，且挂的是物料库存（不能用成品库存顶替）
+oash:NonProductShape
+    a sh:NodeShape ;
+    sh:targetClass oa:Material ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "非产品物料必须有上级物料（结构无孤儿）"@zh ;
+        sh:select """
+            SELECT $this WHERE {
+                $this a <https://ontologyworkshop.example.org/oa#Material> .
+                FILTER NOT EXISTS { $this a <https://ontologyworkshop.example.org/oa#Product> }
+                FILTER NOT EXISTS { $this <https://ontologyworkshop.example.org/oa#hasParentMaterial> ?p }
+            }
+        """
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "非产品物料的库存节点必须是物料库存，不能是成品库存"@zh ;
+        sh:select """
+            SELECT $this ?value WHERE {
+                $this a <https://ontologyworkshop.example.org/oa#Material> .
+                FILTER NOT EXISTS { $this a <https://ontologyworkshop.example.org/oa#Product> }
+                OPTIONAL { $this <https://ontologyworkshop.example.org/oa#hasStock> ?value }
+                FILTER ( !BOUND(?value) || NOT EXISTS { ?value a <https://ontologyworkshop.example.org/oa#MaterialStock> } )
+            }
+        """
+    ] .
+
+### ------------------------------------------------------------ 状态 / 需求 / 用量
+
+oash:StatusShape
+    a sh:NodeShape ;
+    sh:targetClass oa:MaterialStatus ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ;
+        sh:languageIn ( "zh" ) ;
+        sh:message "7 个状态值都必须有中文标签"@zh
+    ] .
+
+oash:ForecastShape
+    a sh:NodeShape ;
+    sh:targetClass oa:DemandForecast ;
+    sh:property [
+        sh:path oa:forecastProduct ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class oa:Product ;
+        sh:message "需求预测必须恰好对应 1 个产品"@zh
+    ] ;
+    sh:property [
+        sh:path oa:forecastNo ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "需求预测必须有需求单号"@zh
+    ] ;
+    sh:property [
+        sh:path oa:demandQty ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:message "需求数量必须是正整数"@zh
+    ] ;
+    sh:property [
+        sh:path oa:requiredDate ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:date ;
+        sh:message "要求交期必须是 xsd:date"@zh
+    ] .
+
+oash:UsageShape
+    a sh:NodeShape ;
+    sh:targetClass oa:MaterialUsage ;
+    sh:property [
+        sh:path oa:usageOfProduct ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class oa:Product ;
+        sh:message "物料用量必须恰好归属 1 个产品"@zh
+    ] ;
+    sh:property [
+        sh:path oa:usageOfMaterial ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class oa:PurchasedItem ;
+        sh:message "物料用量必须恰好对应 1 个外购物料"@zh
+    ] ;
+    sh:property [
+        sh:path oa:unitUsage ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:message "单套用量必须是正整数"@zh
+    ] .

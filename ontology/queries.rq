@@ -1,0 +1,185 @@
+# 胜任力问题（CQ）回归查询 —— 与 docs/oa/OA-CQ-v0.1.md 一一对应。
+# 组织方式：每个 CQ 一块，块头注释形如
+#   # === CQ-01 <问题> | 期望行数: N ===
+# scripts/check_ontology.py 按 "# ===" 切分、逐条执行，打印命中行数与期望值。
+# 通过标准：行数 >= 1 且等于期望；数量类答案必须带口径（口径 A：当前=成品库存，理论=成品+按物料库存可生产）。
+# 说明：数量口径只从 data.ttl 取事实；"三态结论""最早可交付日"由智能体用这些事实拼，不写进查询。
+
+# === CQ-01 PR000005 要 50 套 / 2027-02-05 交付，缺哪些料、缺口多少 | 期望行数: 746 ===
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?finished ?needQty ?due ?makeLead ?matCode ?matName ?unitName ?unitUsage ?required ?stock ?gap ?transit ?eta ?procLead WHERE {
+  oad:forecast-001 oa:forecastProduct ?p ;
+      oa:demandQty ?qty ;
+      oa:requiredDate ?due .
+  ?p oa:hasStock ?fs ;
+     oa:productionLeadDays ?makeLead .
+  ?fs oa:stockQty ?finished .
+  ?u oa:usageOfProduct ?p ;
+     oa:usageOfMaterial ?m ;
+     oa:unitUsage ?unitUsage .
+  ?m oa:materialCode ?matCode ;
+     oa:materialName ?matName ;
+     oa:unitName ?unitName ;
+     oa:hasStock ?ms .
+  ?ms oa:stockQty ?stock .
+  OPTIONAL { ?m oa:transitQty ?transit }
+  OPTIONAL { ?m oa:transitEta ?eta }
+  OPTIONAL { ?m oa:procurementLeadDays ?procLead }
+  BIND(IF(?qty - ?finished > 0, ?qty - ?finished, 0) AS ?needQty)
+  BIND(?needQty * ?unitUsage AS ?required)
+  BIND(IF(?required > ?stock, ?required - ?stock, 0) AS ?gap)
+}
+ORDER BY DESC(?gap) ?matCode
+
+# === CQ-02 PR000005 现在最多可供多少套（当前可供应量） | 期望行数: 1 ===
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?code ?name ?finished ?basis WHERE {
+  oad:PR000005 oa:materialCode ?code ;
+      oa:materialName ?name ;
+      oa:hasStock ?s .
+  ?s a oa:FinishedStock ;
+     oa:stockQty ?finished .
+  BIND("成品可用库存；已完工可发，不含在制、不含在途（口径 A）" AS ?basis)
+}
+
+# === CQ-03 PR000005 理论上还能生产多少套（含瓶颈） | 期望行数: 1 ===
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?code ?finished ?prodSets ?theory (GROUP_CONCAT(DISTINCT ?bcode; separator=",") AS ?bottleneckCodes) WHERE {
+  VALUES ?p { oad:PR000005 }
+  ?p oa:materialCode ?code ;
+     oa:hasStock ?fs .
+  ?fs oa:stockQty ?finished .
+  {
+    SELECT (MIN(?sets) AS ?prodSets) WHERE {
+      VALUES ?p2 { oad:PR000005 }
+      ?u oa:usageOfProduct ?p2 ;
+         oa:usageOfMaterial ?m ;
+         oa:unitUsage ?unit .
+      ?m oa:hasStock ?ms .
+      ?ms oa:stockQty ?stock .
+      BIND(FLOOR(?stock / ?unit) AS ?sets)
+    }
+  }
+  ?u2 oa:usageOfProduct ?p ;
+      oa:usageOfMaterial ?m2 ;
+      oa:unitUsage ?unit2 .
+  ?m2 oa:hasStock ?ms2 .
+  ?ms2 oa:stockQty ?stock2 .
+  ?m2 oa:materialCode ?bcode .
+  BIND(FLOOR(?stock2 / ?unit2) AS ?sets2)
+  FILTER(?sets2 = ?prodSets)
+  BIND(?finished + ?prodSets AS ?theory)
+}
+GROUP BY ?code ?finished ?prodSets ?theory
+
+# === CQ-04 哪些外购物料还没有下采购 PO | 期望行数: 201 ===
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?code ?name ?level (GROUP_CONCAT(DISTINCT ?productCode; separator=",") AS ?products) (GROUP_CONCAT(DISTINCT ?forecastNo; separator=",") AS ?forecasts) WHERE {
+  ?m a oa:PurchasedItem ;
+     oa:materialCode ?code ;
+     oa:materialName ?name ;
+     oa:materialLevel ?level ;
+     oa:poIssued false .
+  OPTIONAL {
+    ?m oa:hasParentMaterial+ ?prod .
+    ?prod a oa:Product ;
+          oa:materialCode ?productCode .
+  }
+  OPTIONAL {
+    ?f a oa:DemandForecast ;
+       oa:forecastProduct ?prod2 ;
+       oa:forecastNo ?forecastNo .
+    ?prod2 oa:hasChildMaterial+ ?m .
+  }
+}
+GROUP BY ?code ?name ?level
+ORDER BY ?code
+
+# === CQ-05 物料 MT000569 现在是什么状态 | 期望行数: 1 ===
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?code ?name ?statusLabel WHERE {
+  oad:MT000569 oa:materialCode ?code ;
+      oa:materialName ?name ;
+      oa:hasStatus ?s .
+  ?s rdfs:label ?statusLabel .
+}
+
+# === CQ-06 物料 MT000569 是自制件还是外购物料 | 期望行数: 1 ===
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?code ?typeLabel ?childState WHERE {
+  ?m oa:materialCode "MT000569" ;
+     a ?type .
+  FILTER(?type IN (oa:InHouseItem, oa:PurchasedItem))
+  ?type rdfs:label ?typeLabel .
+  OPTIONAL { ?m oa:hasChildMaterial ?c }
+  BIND("MT000569" AS ?code)
+  BIND(IF(BOUND(?c), "有下级物料", "无下级（叶子）") AS ?childState)
+}
+
+# === CQ-07 MT000569 被哪些产品使用 / PR000005 由哪些物料组成 | 期望行数: 1002 ===
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?dir ?code ?name ?level WHERE {
+  {
+    ?m oa:materialCode "MT000569" ;
+       oa:hasParentMaterial+ ?anc .
+    ?anc oa:materialCode ?code ;
+         oa:materialName ?name ;
+         oa:materialLevel ?level .
+    BIND("反查" AS ?dir)
+  }
+  UNION
+  {
+    ?p oa:materialCode "PR000005" ;
+       oa:hasChildMaterial+ ?d .
+    ?d oa:materialCode ?code ;
+       oa:materialName ?name ;
+       oa:materialLevel ?level .
+    BIND("展开" AS ?dir)
+  }
+}
+ORDER BY ?dir ?level ?code
+
+# === CQ-08 PR000005 的 50 套需求：齐套判定与排产门禁 | 期望行数: 1 ===
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?code ?demandQty ?finished ?needQty ?prodSets ?shortCount ?verdict ?rule WHERE {
+  oad:forecast-001 oa:forecastProduct ?p ;
+      oa:demandQty ?demandQty .
+  ?p oa:materialCode ?code ;
+     oa:hasStock ?fs .
+  ?fs oa:stockQty ?finished .
+  BIND(IF(?demandQty - ?finished > 0, ?demandQty - ?finished, 0) AS ?needQty)
+  {
+    SELECT (MIN(?sets) AS ?prodSets) (SUM(?short) AS ?shortCount) WHERE {
+      oad:forecast-001 oa:forecastProduct ?p2 ;
+          oa:demandQty ?q .
+      ?p2 oa:hasStock ?fs2 .
+      ?fs2 oa:stockQty ?fin2 .
+      BIND(IF(?q - ?fin2 > 0, ?q - ?fin2, 0) AS ?need)
+      ?u oa:usageOfProduct ?p2 ;
+         oa:usageOfMaterial ?m ;
+         oa:unitUsage ?unit .
+      ?m oa:hasStock ?ms .
+      ?ms oa:stockQty ?stock .
+      BIND(FLOOR(?stock / ?unit) AS ?sets)
+      BIND(IF(?sets < ?need, 1, 0) AS ?short)
+    }
+  }
+  BIND(IF(?prodSets >= ?needQty, "齐套：可下达正式排产（在途不抵扣）", "未齐套：不能下达正式排产") AS ?verdict)
+  BIND("需求物料全部入库是正式排产前置条件；在途不抵扣（业务方 2026-12-05）" AS ?rule)
+}

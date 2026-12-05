@@ -1,0 +1,31 @@
+# 参考项目（只在本机参考，不入库）
+OffshoreWindOnMAgent/
+TCMRxAgent/
+workshop ref/
+
+# 文档与草稿
+DOC/
+docs/
+
+# 打包快照 / 运行产物
+SRC.zip
+.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+
+# 系统杂项
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地配置与密钥（只提交 config.env.example）
+config.env
+.env
+*.pem
+*.key
+*.p12
+*.pfx

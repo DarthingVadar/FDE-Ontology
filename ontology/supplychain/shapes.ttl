@@ -1,0 +1,305 @@
+# SHACL 形状：校验 ontology/supplychain/data.ttl 是否与供应链本体概念约束一致
+# 目标：把“结构错误”挡在查询之前（编码格式、跨本体连接、枚举归属、份额/提前期范围）。
+# 约定：只校验结构与类型；“份额之和是否为 100”“单源是否高风险”属业务规则，不在这里判。
+
+@prefix sc:    <https://ontologyworkshop.example.org/sc#> .
+@prefix scsh:  <https://ontologyworkshop.example.org/sc/shapes#> .
+@prefix oa:    <https://ontologyworkshop.example.org/oa#> .
+@prefix sh:    <http://www.w3.org/ns/shacl#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+
+### ------------------------------------------------------------ 供应商
+
+scsh:SupplierShape
+    a sh:NodeShape ;
+    sh:targetClass sc:Supplier ;
+    sh:property [
+        sh:path sc:supplierCode ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^SUP[0-9]{4}$" ;
+        sh:message "供应商编码必须恰好 1 个，且为 SUP + 4 位数字"@zh
+    ] ;
+    sh:property [
+        sh:path sc:supplierName ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "供应商必须有且只有 1 个脱敏名称"@zh
+    ] ;
+    sh:property [
+        sh:path sc:supplierTier ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:in ( 1 2 ) ;
+        sh:message "供应商档位必须是 1 或 2"@zh
+    ] ;
+    sh:property [
+        sh:path sc:onTimeRate ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 1 ;
+        sh:message "准时交付率必须是 0~1 的小数"@zh
+    ] ;
+    sh:property [
+        sh:path sc:defectRate ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 1 ;
+        sh:message "来料不良率必须是 0~1 的小数"@zh
+    ] ;
+    sh:property [
+        sh:path sc:hasSupplierStatus ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:SupplierStatus ;
+        sh:message "供应商必须恰好有 1 个准入状态"@zh
+    ] ;
+    sh:property [
+        sh:path sc:riskLevel ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:RiskLevel ;
+        sh:message "供应商必须恰好有 1 个风险等级"@zh
+    ] ;
+    sh:property [
+        sh:path sc:locatedIn ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:Region ;
+        sh:message "供应商必须恰好归属 1 个区域"@zh
+    ] .
+
+### ------------------------------------------------------------ 区域 / 仓库 / 线路
+
+scsh:RegionShape
+    a sh:NodeShape ;
+    sh:targetClass sc:Region ;
+    sh:property [
+        sh:path sc:regionCode ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^RG-[A-Z]+$" ;
+        sh:message "区域编码必须是 RG- 前缀"@zh
+    ] ;
+    sh:property [
+        sh:path sc:regionName ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "区域必须有中文名"@zh
+    ] .
+
+scsh:WarehouseShape
+    a sh:NodeShape ;
+    sh:targetClass sc:Warehouse ;
+    sh:property [
+        sh:path sc:warehouseCode ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^WH-[A-Z]+$" ;
+        sh:message "仓库编码必须是 WH- 前缀"@zh
+    ] ;
+    sh:property [
+        sh:path sc:warehouseName ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "仓库必须有名称"@zh
+    ] ;
+    sh:property [
+        sh:path sc:warehouseType ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "仓库必须有类型"@zh
+    ] ;
+    sh:property [
+        sh:path sc:locatedIn ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:Region ;
+        sh:message "仓库必须恰好归属 1 个区域"@zh
+    ] .
+
+scsh:TransportLaneShape
+    a sh:NodeShape ;
+    sh:targetClass sc:TransportLane ;
+    sh:property [
+        sh:path sc:laneCode ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^LN-[A-Z]+$" ;
+        sh:message "线路编码必须是 LN- 前缀"@zh
+    ] ;
+    sh:property [
+        sh:path sc:transitDays ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:message "运输天数必须是正整数"@zh
+    ] ;
+    sh:property [
+        sh:path sc:distanceKm ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 0 ;
+        sh:message "运输距离必须是非负整数"@zh
+    ] ;
+    sh:property [
+        sh:path sc:viaMode ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:TransportMode ;
+        sh:message "线路必须恰好有 1 个运输方式"@zh
+    ] ;
+    sh:property [
+        sh:path sc:fromRegion ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:Region ;
+        sh:message "线路必须有起点区域"@zh
+    ] ;
+    sh:property [
+        sh:path sc:toRegion ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:Region ;
+        sh:message "线路必须有终点区域"@zh
+    ] ;
+    sh:property [
+        sh:path sc:toWarehouse ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:Warehouse ;
+        sh:message "线路必须有到货仓库"@zh
+    ] .
+
+### ------------------------------------------------------------ 供货方案
+
+scsh:SupplyOfferShape
+    a sh:NodeShape ;
+    sh:targetClass sc:SupplyOffer ;
+    sh:property [
+        sh:path sc:offerCode ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^SO-MT[0-9]{6}-[0-9]$" ;
+        sh:message "供货方案编码必须是 SO-物料编码-序号"@zh
+    ] ;
+    sh:property [
+        sh:path sc:suppliesMaterial ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class oa:PurchasedItem ;
+        sh:message "供货方案必须恰好对应 1 个外购物料（跨本体连接）"@zh
+    ] ;
+    sh:property [
+        sh:path sc:offeredBy ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:Supplier ;
+        sh:message "供货方案必须恰好有 1 个供应商"@zh
+    ] ;
+    sh:property [
+        sh:path sc:hasSupplyRole ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:SupplyRole ;
+        sh:message "供货方案必须恰好有 1 个供货角色"@zh
+    ] ;
+    sh:property [
+        sh:path sc:allocationShare ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 100 ;
+        sh:message "供货份额必须是 0~100 的小数"@zh
+    ] ;
+    sh:property [
+        sh:path sc:quotedLeadDays ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:message "报价提前期必须是正整数"@zh
+    ] ;
+    sh:property [
+        sh:path sc:minimumOrderQty ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:message "最小起订量必须是正整数"@zh
+    ] ;
+    sh:property [
+        sh:path sc:offerActive ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:boolean ;
+        sh:message "供货方案必须恰好有 1 个是否可接单标记"@zh
+    ] ;
+    sh:property [
+        sh:path sc:usesLane ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class sc:TransportLane ;
+        sh:message "供货方案必须恰好使用 1 条运输线路"@zh
+    ] .
+
+### ------------------------------------------------------------ 枚举个体
+
+scsh:EnumLabelShape
+    a sh:NodeShape ;
+    sh:targetClass sc:SupplierStatus ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ;
+        sh:languageIn ( "zh" ) ;
+        sh:message "供应商状态枚举必须有中文标签"@zh
+    ] .
+
+scsh:RoleLabelShape
+    a sh:NodeShape ;
+    sh:targetClass sc:SupplyRole ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ;
+        sh:languageIn ( "zh" ) ;
+        sh:message "供货角色枚举必须有中文标签"@zh
+    ] .
+
+scsh:ModeLabelShape
+    a sh:NodeShape ;
+    sh:targetClass sc:TransportMode ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ;
+        sh:languageIn ( "zh" ) ;
+        sh:message "运输方式枚举必须有中文标签"@zh
+    ] .
+
+scsh:RiskLabelShape
+    a sh:NodeShape ;
+    sh:targetClass sc:RiskLevel ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ;
+        sh:languageIn ( "zh" ) ;
+        sh:message "风险等级枚举必须有中文标签"@zh
+    ] .

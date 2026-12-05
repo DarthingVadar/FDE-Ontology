@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>智能体问答 · OntologyWorkshop</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">OW</div>
+        <div><strong>OntologyWorkshop</strong><span>无人机制造业务本体</span></div>
+      </div>
+      <nav class="nav">
+        <a href="/" data-page="ask"><span class="nav-ico">◍</span>智能体问答</a>
+        <a href="/ontology.html" data-page="ontology"><span class="nav-ico">◈</span>本体能力</a>
+        <a href="/supplychain.html" data-page="supplychain"><span class="nav-ico">⇄</span>供应链本体</a>
+        <a href="/kg.html" data-page="kg"><span class="nav-ico">⌘</span>知识图谱</a>
+        <a href="/dashboard.html" data-page="dashboard"><span class="nav-ico">▤</span>指标驾驶舱</a>
+        <a href="/review.html" data-page="review"><span class="nav-ico">✓</span>人工审核</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="side-chip" id="sideStatus">连接中…</div>
+        <a class="side-link" href="/docs" target="_blank" rel="noopener">API 文档 ↗</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="navToggle" aria-label="打开导航">☰</button>
+        <div>
+          <h1>智能体问答</h1>
+          <div class="sub">只答有本体事实支撑的问题 · 结论带 CQ 出处与口径</div>
+        </div>
+        <div class="chips" id="statusChips"></div>
+      </header>
+
+      <div class="content">
+        <div class="ask-layout">
+          <section class="card chat">
+            <div class="messages" id="messages">
+              <div class="empty-state" id="emptyState">
+                <div class="big">问一个能落到物料与数量上的问题</div>
+                <p>我会先识别意图，再调用本体工具（供量口径 / 物料详情 / 组成结构 / CQ 回归），<br />最后按口径 A 组织结论，并把工具轨迹与出处一并给出。</p>
+              </div>
+            </div>
+            <div class="examples" id="examples"></div>
+            <div class="composer">
+              <textarea class="textarea" id="question" rows="2" placeholder="例如：PR000005 要 50 套、2027-02-05 交付，缺哪些料？"></textarea>
+              <button class="btn primary" id="send">发送</button>
+            </div>
+          </section>
+
+          <aside class="card side">
+            <div class="side-head">
+              <h2>本次推理</h2>
+              <span class="spacer"></span>
+              <button class="btn ghost small" id="clearSession">新会话</button>
+            </div>
+            <div class="side-body">
+              <div id="tracePanel" class="section-note">发送问题后，这里会显示工具调用轨迹、耗时与出处。</div>
+              <div id="guardPanel"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/common.js"></script>
+  <script src="/ask.js"></script>
+</body>
+</html>

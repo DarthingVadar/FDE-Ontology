@@ -1,0 +1,345 @@
+# 本体：供应链（供应商—物料—运输线路）· 最小概念层 v0.1
+# 定位：与产品本体（oa:）并列的第二个业务域本体。产品本体回答“需要什么料、有没有库存”，
+#       供应链本体回答“料由谁供、从哪来、多久到、断供风险在哪”。
+# 原则（与产品本体一致）：
+#   1) 只承载语义，不建模流程步骤（询价、下单、审批、收货动作一律不建类）；
+#   2) 只建服务 SC-CQ 的元素，每个类/属性在 rdfs:comment 里注明服务的 CQ；
+#   3) 类 UpperCamelCase，属性 lowerCamelCase，本体前缀 sc:，数据前缀 scd:；
+#   4) 供应商数据脱敏：只保留匿名编码、区域、档位与绩效，不建价格/合同/联系人。
+#
+# SC-CQ → 本体元素映射（详见 docs/oa/SC-SupplyChain-v0.1.md）：
+#   SC-CQ-01 物料供货来源与份额  → SupplyOffer / offeredBy / allocationShare / hasSupplyRole
+#   SC-CQ-02 产品供应商与区域覆盖 → SupplyOffer + 产品本体 hasChildMaterial+
+#   SC-CQ-03 单源物料清单        → SupplyOffer（同一物料 active 供应商数 = 1）
+#   SC-CQ-04 供应商覆盖的产品     → SupplyOffer + 产品本体 hasParentMaterial+
+#   SC-CQ-05 供应链提前期        → quotedLeadDays + TransportLane.transitDays
+#   SC-CQ-06 高风险主供          → Supplier.riskLevel + hasSupplyRole
+#   SC-CQ-07 区域集中度          → Supplier.locatedIn + Region
+#   SC-CQ-08 备选可切换判定      → SupplyOffer.hasSupplyRole / offerActive
+#
+# 有意不建的类（留档）：
+#   采购订单 / 合同 / 询价单 / 收货单 —— 单据与流程产物，建了即违反“不建模流程”。
+#   价格 / 税率 / 付款条件 —— 商务敏感数据，不进入本工作台。
+#   供应商联系人 / 银行账户 —— 个人与企业敏感信息，脱敏后也不入库。
+#   运输批次 / 在途轨迹 —— 已有产品本体的在途数量与预计到货日，避免重复建模。
+
+@prefix oa:   <https://ontologyworkshop.example.org/oa#> .
+@prefix sc:   <https://ontologyworkshop.example.org/sc#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+### ------------------------------------------------------------ 本体声明
+
+<https://ontologyworkshop.example.org/sc>
+    a owl:Ontology ;
+    rdfs:label "供应链本体（最小概念层）"@zh ;
+    rdfs:comment "只覆盖回答供应链 CQ 所需的概念：供应商、供货方案、区域、仓库、运输线路。复用产品本体的物料与组成关系，不重复建模库存与 BOM。"@zh ;
+    owl:imports <https://ontologyworkshop.example.org/oa> .
+
+### ------------------------------------------------------------ 类：供应网络
+
+sc:Supplier
+    a owl:Class ;
+    rdfs:label "供应商"@zh ;
+    rdfs:comment "提供外购物料的法人或组织，按匿名编码管理。一个供应商可覆盖多个物料、多个区域。服务 SC-CQ-01~07。"@zh .
+
+sc:Region
+    a owl:Class ;
+    rdfs:label "供应区域"@zh ;
+    rdfs:comment "供应商所在地与运输线路的端点，用于区域集中度与断供风险分析。服务 SC-CQ-02/07。"@zh .
+
+sc:Warehouse
+    a owl:Class ;
+    rdfs:label "收货仓库"@zh ;
+    rdfs:comment "物料到货后的接收节点（工厂仓 / 区域仓 / 中转仓），是运输线路的终点。服务 SC-CQ-05。"@zh .
+
+sc:TransportLane
+    a owl:Class ;
+    rdfs:label "运输线路"@zh ;
+    rdfs:comment "从供应区域到收货仓库的固定线路，承载运输方式与运输天数。服务 SC-CQ-05。"@zh .
+
+sc:SupplyOffer
+    a owl:Class ;
+    rdfs:label "供货方案"@zh ;
+    rdfs:comment "供应商对某物料的一次供货安排（关系实体）：主供/备选、份额、报价提前期、MOQ、是否可用。服务 SC-CQ-01/03/08。"@zh .
+
+### ------------------------------------------------------------ 类：枚举
+
+sc:SupplierStatus
+    a owl:Class ;
+    rdfs:label "供应商准入状态"@zh ;
+    rdfs:comment "供应商当前能否正常接单的三值枚举：合格、条件合格、观察期。服务 SC-CQ-06。"@zh ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:oneOf ( sc:StatusQualified sc:StatusConditional sc:StatusProbation )
+    ] .
+
+sc:SupplyRole
+    a owl:Class ;
+    rdfs:label "供货角色"@zh ;
+    rdfs:comment "同一物料在供应商之间的角色：主供、备选、临时。服务 SC-CQ-01/06/08。"@zh ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:oneOf ( sc:RolePrimary sc:RoleBackup sc:RoleSpot )
+    ] .
+
+sc:TransportMode
+    a owl:Class ;
+    rdfs:label "运输方式"@zh ;
+    rdfs:comment "公路、海运、空运、铁路四值枚举。服务 SC-CQ-05。"@zh ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:oneOf ( sc:ModeRoad sc:ModeSea sc:ModeAir sc:ModeRail )
+    ] .
+
+sc:RiskLevel
+    a owl:Class ;
+    rdfs:label "风险等级"@zh ;
+    rdfs:comment "低、中、高三值枚举，用于供应中断风险排序。服务 SC-CQ-06/07。"@zh ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:oneOf ( sc:RiskLow sc:RiskMedium sc:RiskHigh )
+    ] .
+
+### ------------------------------------------------------------ 枚举个体
+
+sc:StatusQualified a owl:NamedIndividual, sc:SupplierStatus ; rdfs:label "合格"@zh ;
+    rdfs:comment "通过准入审核，可正常接单。"@zh .
+sc:StatusConditional a owl:NamedIndividual, sc:SupplierStatus ; rdfs:label "条件合格"@zh ;
+    rdfs:comment "可接单，但有关键项待整改或限定物料范围。"@zh .
+sc:StatusProbation a owl:NamedIndividual, sc:SupplierStatus ; rdfs:label "观察期"@zh ;
+    rdfs:comment "出现交付/质量异常，处于观察期，不宜作为新项目主供。"@zh .
+
+sc:RolePrimary a owl:NamedIndividual, sc:SupplyRole ; rdfs:label "主供"@zh ;
+    rdfs:comment "承担主要份额的供应商。"@zh .
+sc:RoleBackup a owl:NamedIndividual, sc:SupplyRole ; rdfs:label "备选"@zh ;
+    rdfs:comment "已准入、可切换的第二来源。"@zh .
+sc:RoleSpot a owl:NamedIndividual, sc:SupplyRole ; rdfs:label "临时"@zh ;
+    rdfs:comment "临时补充来源，不作为稳定产能。"@zh .
+
+sc:ModeRoad a owl:NamedIndividual, sc:TransportMode ; rdfs:label "公路"@zh .
+sc:ModeSea a owl:NamedIndividual, sc:TransportMode ; rdfs:label "海运"@zh .
+sc:ModeAir a owl:NamedIndividual, sc:TransportMode ; rdfs:label "空运"@zh .
+sc:ModeRail a owl:NamedIndividual, sc:TransportMode ; rdfs:label "铁路"@zh .
+
+sc:RiskLow a owl:NamedIndividual, sc:RiskLevel ; rdfs:label "低"@zh .
+sc:RiskMedium a owl:NamedIndividual, sc:RiskLevel ; rdfs:label "中"@zh .
+sc:RiskHigh a owl:NamedIndividual, sc:RiskLevel ; rdfs:label "高"@zh ;
+    rdfs:comment "存在交付、质量或地缘风险，需优先准备备选来源。"@zh .
+
+### ------------------------------------------------------------ 对象属性
+
+sc:locatedIn
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "所在区域"@zh ;
+    rdfs:comment "供应商或仓库所属的供应区域。服务 SC-CQ-02/07。"@zh ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( sc:Supplier sc:Warehouse ) ] ;
+    rdfs:range sc:Region .
+
+sc:hasSupplierStatus
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "准入状态"@zh ;
+    rdfs:comment "供应商当前准入状态，取三值枚举之一。服务 SC-CQ-06。"@zh ;
+    rdfs:domain sc:Supplier ;
+    rdfs:range sc:SupplierStatus .
+
+sc:riskLevel
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "风险等级"@zh ;
+    rdfs:comment "供应商当前风险等级，取三值枚举之一。服务 SC-CQ-06/07。"@zh ;
+    rdfs:domain sc:Supplier ;
+    rdfs:range sc:RiskLevel .
+
+sc:offeredBy
+    a owl:ObjectProperty ;
+    rdfs:label "由供应商提供"@zh ;
+    rdfs:comment "供货方案 → 供应商。服务 SC-CQ-01/03/04。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range sc:Supplier ;
+    owl:inverseOf sc:supplies .
+
+sc:supplies
+    a owl:ObjectProperty ;
+    rdfs:label "供应方案"@zh ;
+    rdfs:comment "供应商 → 供货方案（反向）。服务 SC-CQ-04。"@zh ;
+    rdfs:domain sc:Supplier ;
+    rdfs:range sc:SupplyOffer .
+
+sc:suppliesMaterial
+    a owl:ObjectProperty ;
+    rdfs:label "供货物料"@zh ;
+    rdfs:comment "供货方案 → 产品本体的外购物料。跨本体连接点，避免重复建物料。服务全部 SC-CQ。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range oa:PurchasedItem .
+
+sc:hasSupplyRole
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "供货角色"@zh ;
+    rdfs:comment "供货方案在主供/备选/临时中的角色。服务 SC-CQ-01/06/08。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range sc:SupplyRole .
+
+sc:usesLane
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "使用运输线路"@zh ;
+    rdfs:comment "供货方案对应的运输线路，决定运输天数。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range sc:TransportLane .
+
+sc:viaMode
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "运输方式"@zh ;
+    rdfs:comment "运输线路采用的运输方式。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:TransportLane ;
+    rdfs:range sc:TransportMode .
+
+sc:fromRegion
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "起点区域"@zh ;
+    rdfs:comment "运输线路的起点供应区域。服务 SC-CQ-05/07。"@zh ;
+    rdfs:domain sc:TransportLane ;
+    rdfs:range sc:Region .
+
+sc:toRegion
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "终点区域"@zh ;
+    rdfs:comment "运输线路的终点供应区域。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:TransportLane ;
+    rdfs:range sc:Region .
+
+sc:toWarehouse
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "到货仓库"@zh ;
+    rdfs:comment "运输线路的收货仓库。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:TransportLane ;
+    rdfs:range sc:Warehouse .
+
+### ------------------------------------------------------------ 数据属性
+
+sc:supplierCode
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "供应商编码"@zh ;
+    rdfs:comment "匿名编码 SUP + 4 位数字。服务全部 SC-CQ。"@zh ;
+    rdfs:domain sc:Supplier ;
+    rdfs:range xsd:string .
+
+sc:supplierName
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "供应商名称"@zh ;
+    rdfs:comment "脱敏名称（区域 + 品类 + 序号），不含真实企业名。服务 SC-CQ-01/04/06。"@zh ;
+    rdfs:domain sc:Supplier ;
+    rdfs:range xsd:string .
+
+sc:supplierTier
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "供应商档位"@zh ;
+    rdfs:comment "1=战略/一级，2=普通/二级。服务 SC-CQ-06。"@zh ;
+    rdfs:domain sc:Supplier ;
+    rdfs:range xsd:integer .
+
+sc:onTimeRate
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "准时交付率"@zh ;
+    rdfs:comment "0~1 的小数，样例数据。服务 SC-CQ-06/07。"@zh ;
+    rdfs:domain sc:Supplier ;
+    rdfs:range xsd:decimal .
+
+sc:defectRate
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "来料不良率"@zh ;
+    rdfs:comment "0~1 的小数，样例数据。服务 SC-CQ-06。"@zh ;
+    rdfs:domain sc:Supplier ;
+    rdfs:range xsd:decimal .
+
+sc:regionCode
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "区域编码"@zh ;
+    rdfs:comment "RG- 前缀的区域编码。服务 SC-CQ-02/07。"@zh ;
+    rdfs:domain sc:Region ;
+    rdfs:range xsd:string .
+
+sc:regionName
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "区域名称"@zh ;
+    rdfs:comment "华东、华南、华北、华中、西南、海外。服务 SC-CQ-02/07。"@zh ;
+    rdfs:domain sc:Region ;
+    rdfs:range xsd:string .
+
+sc:warehouseCode
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "仓库编码"@zh ;
+    rdfs:comment "WH- 前缀的仓库编码。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:Warehouse ;
+    rdfs:range xsd:string .
+
+sc:warehouseName
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "仓库名称"@zh ;
+    rdfs:comment "仓库中文名。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:Warehouse ;
+    rdfs:range xsd:string .
+
+sc:warehouseType
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "仓库类型"@zh ;
+    rdfs:comment "工厂仓 / 区域仓 / 中转仓。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:Warehouse ;
+    rdfs:range xsd:string .
+
+sc:laneCode
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "线路编码"@zh ;
+    rdfs:comment "LN- 前缀的线路编码。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:TransportLane ;
+    rdfs:range xsd:string .
+
+sc:transitDays
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "运输天数"@zh ;
+    rdfs:comment "从供应商区域到收货仓库的纯运输天数。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:TransportLane ;
+    rdfs:range xsd:integer .
+
+sc:distanceKm
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "运输距离"@zh ;
+    rdfs:comment "线路参考里程（公里），样例数据。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:TransportLane ;
+    rdfs:range xsd:integer .
+
+sc:offerCode
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "供货方案编码"@zh ;
+    rdfs:comment "SO-物料编码-序号。服务 SC-CQ-01/08。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range xsd:string .
+
+sc:allocationShare
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "供货份额"@zh ;
+    rdfs:comment "同一物料各供货方案的计划份额之和为 100（生成期校验）。服务 SC-CQ-01/07。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range xsd:decimal .
+
+sc:quotedLeadDays
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "报价提前期天"@zh ;
+    rdfs:comment "供应商承诺的下单到备货完成天数（不含运输）。服务 SC-CQ-05。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range xsd:integer .
+
+sc:minimumOrderQty
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "最小起订量"@zh ;
+    rdfs:comment "MOQ，按物料单位计。服务 SC-CQ-01。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range xsd:integer .
+
+sc:offerActive
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "是否可接单"@zh ;
+    rdfs:comment "该供货方案当前是否可用；false 不计入单源判定与可切换判定。服务 SC-CQ-03/08。"@zh ;
+    rdfs:domain sc:SupplyOffer ;
+    rdfs:range xsd:boolean .

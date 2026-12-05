@@ -1,0 +1,181 @@
+# 供应链胜任力问题（SC-CQ）回归查询 —— 与 docs/oa/SC-SupplyChain-v0.1.md 一一对应。
+# 组织方式与产品本体一致：每个 CQ 一块，块头注释形如
+#   # === SC-CQ-01 <问题> | 期望行数: N ===
+# scripts/check_ontology.py 与 app/ontology.py 按 "# ===" 切分、逐条执行。
+# 说明：查询图 = 供应链本体 + 供应链数据 + 产品本体 + 产品数据（跨本体连接物料与 BOM）。
+
+# === SC-CQ-01 MT000569 由哪些供应商供货、主供/备选与份额 | 期望行数: 1 ===
+PREFIX sc:   <https://ontologyworkshop.example.org/sc#>
+PREFIX scd:  <https://ontologyworkshop.example.org/sc/data#>
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?offerCode ?supplierCode ?supplierName ?roleLabel ?share ?quotedLeadDays ?transitDays ?moq ?active ?regionName ?laneCode WHERE {
+  oad:MT000569 ^sc:suppliesMaterial ?offer .
+  ?offer sc:offerCode ?offerCode ;
+      sc:offeredBy ?supplier ;
+      sc:hasSupplyRole ?role ;
+      sc:allocationShare ?share ;
+      sc:quotedLeadDays ?quotedLeadDays ;
+      sc:minimumOrderQty ?moq ;
+      sc:offerActive ?active ;
+      sc:usesLane ?lane .
+  ?role rdfs:label ?roleLabel .
+  ?supplier sc:supplierCode ?supplierCode ;
+      sc:supplierName ?supplierName ;
+      sc:locatedIn ?region .
+  ?region sc:regionName ?regionName .
+  ?lane sc:laneCode ?laneCode ;
+      sc:transitDays ?transitDays .
+}
+ORDER BY DESC(?share)
+
+# === SC-CQ-02 PR000005 涉及多少家供应商、覆盖哪些区域 | 期望行数: 1 ===
+PREFIX sc:   <https://ontologyworkshop.example.org/sc#>
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+SELECT (COUNT(DISTINCT ?supplier) AS ?supplierCount)
+       (COUNT(DISTINCT ?region) AS ?regionCount)
+       (COUNT(DISTINCT ?offer) AS ?offerCount)
+WHERE {
+  ?u oa:usageOfProduct oad:PR000005 ;
+     oa:usageOfMaterial ?m .
+  ?offer sc:suppliesMaterial ?m ;
+      sc:offeredBy ?supplier ;
+      sc:offerActive ?active .
+  FILTER(?active = true)
+  ?supplier sc:locatedIn ?region .
+}
+
+# === SC-CQ-03 PR000005 的单源物料清单（只有 1 家可接单供应商） | 期望行数: 483 ===
+PREFIX sc:   <https://ontologyworkshop.example.org/sc#>
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?materialCode ?materialName ?supplierCode ?supplierName ?riskLabel WHERE {
+  {
+    SELECT ?m (COUNT(DISTINCT ?s) AS ?n) WHERE {
+      ?u oa:usageOfProduct oad:PR000005 ;
+         oa:usageOfMaterial ?m .
+      ?o sc:suppliesMaterial ?m ;
+         sc:offeredBy ?s ;
+         sc:offerActive ?oa .
+      FILTER(?oa = true)
+    }
+    GROUP BY ?m
+    HAVING(COUNT(DISTINCT ?s) = 1)
+  }
+  ?m oa:materialCode ?materialCode ;
+     oa:materialName ?materialName .
+  ?o2 sc:suppliesMaterial ?m ;
+      sc:offeredBy ?supplier ;
+      sc:offerActive ?o2a .
+  FILTER(?o2a = true)
+  ?supplier sc:supplierCode ?supplierCode ;
+      sc:supplierName ?supplierName ;
+      sc:riskLevel ?risk .
+  ?risk rdfs:label ?riskLabel .
+}
+ORDER BY ?materialCode
+
+# === SC-CQ-04 每家供应商覆盖哪些产品、供多少物料 | 期望行数: 24 ===
+PREFIX sc:   <https://ontologyworkshop.example.org/sc#>
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+SELECT ?supplierCode ?supplierName
+       (COUNT(DISTINCT ?m) AS ?materials)
+       (GROUP_CONCAT(DISTINCT ?productCode; separator=",") AS ?products)
+WHERE {
+  ?offer sc:suppliesMaterial ?m ;
+      sc:offeredBy ?supplier .
+  ?supplier sc:supplierCode ?supplierCode ;
+      sc:supplierName ?supplierName .
+  ?u oa:usageOfMaterial ?m ;
+     oa:usageOfProduct ?p .
+  ?p a oa:Product ;
+     oa:materialCode ?productCode .
+}
+GROUP BY ?supplierCode ?supplierName
+ORDER BY ?supplierCode
+
+# === SC-CQ-05 PR000005 供应链提前期最长的 10 条物料（报价 + 运输） | 期望行数: 10 ===
+PREFIX sc:   <https://ontologyworkshop.example.org/sc#>
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+SELECT ?materialCode ?materialName ?supplierName ?quotedLeadDays ?transitDays
+       (?quotedLeadDays + ?transitDays AS ?totalLeadDays)
+WHERE {
+  ?u oa:usageOfProduct oad:PR000005 ;
+     oa:usageOfMaterial ?m .
+  ?m oa:materialCode ?materialCode ;
+     oa:materialName ?materialName .
+  ?offer sc:suppliesMaterial ?m ;
+      sc:offeredBy ?supplier ;
+      sc:usesLane ?lane ;
+      sc:quotedLeadDays ?quotedLeadDays ;
+      sc:hasSupplyRole ?role .
+  FILTER(?role = sc:RolePrimary)
+  ?supplier sc:supplierName ?supplierName .
+  ?lane sc:transitDays ?transitDays .
+}
+ORDER BY DESC(?totalLeadDays) ?materialCode
+LIMIT 10
+
+# === SC-CQ-06 PR000005 的高风险主供供应商 | 期望行数: 3 ===
+PREFIX sc:   <https://ontologyworkshop.example.org/sc#>
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+SELECT ?supplierCode ?supplierName (COUNT(DISTINCT ?m) AS ?materials) WHERE {
+  ?u oa:usageOfProduct oad:PR000005 ;
+     oa:usageOfMaterial ?m .
+  ?offer sc:suppliesMaterial ?m ;
+      sc:offeredBy ?supplier ;
+      sc:hasSupplyRole ?role ;
+      sc:offerActive ?active .
+  FILTER(?active = true)
+  FILTER(?role = sc:RolePrimary)
+  ?supplier sc:supplierCode ?supplierCode ;
+      sc:supplierName ?supplierName ;
+      sc:riskLevel ?risk .
+  FILTER(?risk = sc:RiskHigh)
+}
+GROUP BY ?supplierCode ?supplierName
+ORDER BY DESC(?materials) ?supplierCode
+
+# === SC-CQ-07 PR000005 的供应商区域集中度 | 期望行数: 6 ===
+PREFIX sc:   <https://ontologyworkshop.example.org/sc#>
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+SELECT ?regionCode ?regionName
+       (COUNT(DISTINCT ?supplier) AS ?suppliers)
+       (COUNT(DISTINCT ?m) AS ?materials)
+WHERE {
+  ?u oa:usageOfProduct oad:PR000005 ;
+     oa:usageOfMaterial ?m .
+  ?offer sc:suppliesMaterial ?m ;
+      sc:offeredBy ?supplier ;
+      sc:offerActive ?active .
+  FILTER(?active = true)
+  ?supplier sc:locatedIn ?region .
+  ?region sc:regionCode ?regionCode ;
+      sc:regionName ?regionName .
+}
+GROUP BY ?regionCode ?regionName
+ORDER BY DESC(?suppliers)
+
+# === SC-CQ-08 MT000569 是否有可切换的备选来源 | 期望行数: 1 ===
+PREFIX sc:   <https://ontologyworkshop.example.org/sc#>
+PREFIX oa:   <https://ontologyworkshop.example.org/oa#>
+PREFIX oad:  <https://ontologyworkshop.example.org/oa/data#>
+SELECT ?materialCode ?backupCount ?verdict WHERE {
+  oad:MT000569 oa:materialCode ?materialCode .
+  {
+    SELECT (COUNT(DISTINCT ?backup) AS ?backupCount) WHERE {
+      oad:MT000569 ^sc:suppliesMaterial ?backup .
+      ?backup sc:hasSupplyRole ?role ;
+          sc:offerActive ?ba .
+      FILTER(?ba = true)
+      FILTER(?role = sc:RoleBackup)
+    }
+  }
+  BIND(IF(?backupCount > 0, "可切换备选来源", "无可用备选来源") AS ?verdict)
+}

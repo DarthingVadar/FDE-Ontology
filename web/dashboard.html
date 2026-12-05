@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>指标驾驶舱 · OntologyWorkshop</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">OW</div>
+        <div><strong>OntologyWorkshop</strong><span>无人机制造业务本体</span></div>
+      </div>
+      <nav class="nav">
+        <a href="/" data-page="ask"><span class="nav-ico">◍</span>智能体问答</a>
+        <a href="/ontology.html" data-page="ontology"><span class="nav-ico">◈</span>本体能力</a>
+        <a href="/supplychain.html" data-page="supplychain"><span class="nav-ico">⇄</span>供应链本体</a>
+        <a href="/kg.html" data-page="kg"><span class="nav-ico">⌘</span>知识图谱</a>
+        <a href="/dashboard.html" data-page="dashboard"><span class="nav-ico">▤</span>指标驾驶舱</a>
+        <a href="/review.html" data-page="review"><span class="nav-ico">✓</span>人工审核</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="side-chip" id="sideStatus">连接中…</div>
+        <a class="side-link" href="/docs" target="_blank" rel="noopener">API 文档 ↗</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="navToggle" aria-label="打开导航">☰</button>
+        <div>
+          <h1>指标驾驶舱</h1>
+          <div class="sub">两种可供应量口径 · 瓶颈 · 需求覆盖 · 数据质量</div>
+        </div>
+        <div class="chips" id="statusChips"></div>
+      </header>
+
+      <div class="content">
+        <div class="stack" id="dashBody">
+          <div class="row">
+            <span class="section-note" id="basisLine">口径 A：当前可供应量 = 成品可用库存；理论可生产量 = 成品库存 + 按物料库存可生产数（逐层取瓶颈）。</span>
+            <span class="spacer grow"></span>
+            <button class="btn small" id="dashReload">刷新</button>
+          </div>
+
+          <div class="kpi-grid" id="kpis"></div>
+
+          <div class="card">
+            <div class="card-head"><h2>产品供量</h2><span class="spacer"></span><span class="section-note">成品 / 按物料库存可生产 / 理论</span></div>
+            <div class="card-pad supply-grid" id="supplyCards"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card"><div class="card-head"><h2>物料状态分布</h2><span class="spacer"></span><span class="section-note">7 值枚举</span></div><div class="card-pad" id="statusBars"></div></div>
+            <div class="card"><div class="card-head"><h2>物料层级分布</h2><span class="spacer"></span><span class="section-note">L1–L5</span></div><div class="card-pad" id="levelBars"></div></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card"><div class="card-head"><h2>采购 PO 覆盖</h2><span class="spacer"></span><span class="section-note" id="poNote"></span></div><div class="card-pad" id="poBars"></div></div>
+            <div class="card"><div class="card-head"><h2>需求与供量对照</h2><span class="spacer"></span><span class="section-note">在途不抵扣 · 齐套只认已入库</span></div><div class="card-pad" id="demandTableWrap" style="padding-top:8px"><table class="data" id="demandTable"></table></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>口径与数据质量</h2></div>
+            <div class="card-pad">
+              <div class="section-note" id="basisNote"></div>
+              <div class="row" style="margin-top:10px" id="qualityChips"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/common.js"></script>
+  <script src="/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,298 @@
+# 本体：无人机制造（导航 / 无人机）· 最小概念层 v0.1
+# 依据：docs/oa/OA-CQ-v0.1.md（8 条 CQ）、OA-Glossary-Draft.md、OA-Glossary-Product.md、
+#       OA-Conflict-Matrix.md / OA-Conflict-Matrix-Product.md，口径 A（裁决 #13，2026-12-05）。
+# 原则：
+#   1) 只承载语义，不建模流程步骤（排期、验货、下单、入库动作一律不建类）；
+#   2) 只建服务 CQ 的元素，每个类/属性在 rdfs:comment 里注明服务的 CQ；
+#   3) 类 UpperCamelCase，属性 lowerCamelCase，本体统一前缀 oa:，数据统一前缀 oad:。
+#
+# CQ → 本体元素映射：
+#   CQ-01 交付判定        → MaterialUsage / hasStock / stockQty / transitQty / transitEta / *LeadDays
+#   CQ-02 当前可供应量    → Product -hasStock-> FinishedStock -stockQty
+#   CQ-03 理论可生产量    → MaterialUsage + MaterialStock -stockQty（逐层取瓶颈）
+#   CQ-04 未下 PO 的物料  → PurchasedItem -poIssued / DemandForecast -forecastProduct
+#   CQ-05 物料当前状态    → Material -hasStatus-> MaterialStatus（7 值）
+#   CQ-06 自制/外购标签   → InHouseItem / PurchasedItem（互斥、穷尽）
+#   CQ-07 上下级反查/展开 → hasChildMaterial / hasParentMaterial
+#   CQ-08 齐套与排产判定  → hasChildMaterial* + MaterialStock（齐套只认已入库，在途不抵扣）
+#
+# 有意不建的类（留档）：
+#   组合组件 —— CQ 无直接询问；可由「自制件 ∧ ¬产品 ∧ 有下级物料」导出（P5 结构根判据）。
+#   客户 / 供应商 —— 客户按业务方 2026-12-05「可以不体现」；供应商无查询。
+#   采购申请单 / 采购订单 / 生产订单 / 排期生产计划 —— 单据与流程产物，建了即违反「不建模流程」。
+#   需求物料 / 齐套 —— 都是集合或布尔判定，由查询计算，不建实体。
+
+@prefix oa:    <https://ontologyworkshop.example.org/oa#> .
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+
+### ------------------------------------------------------------ 本体声明
+
+<https://ontologyworkshop.example.org/oa>
+    a owl:Ontology ;
+    rdfs:label "无人机制造业务本体（最小概念层）"@zh ;
+    rdfs:comment "只覆盖回答 8 条 CQ 所需的概念：物料结构、两种库存、物料状态、需求预测。不承载任何流程步骤。"@zh .
+
+### ------------------------------------------------------------ 类：物料与制造方式
+
+oa:Material
+    a owl:Class ;
+    rdfs:label "物料"@zh ;
+    rdfs:comment "组成结构中的任意节点（含产品）。服务 CQ-01~CQ-08：所有数量、状态、层级都挂在物料上。"@zh ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:unionOf ( oa:InHouseItem oa:PurchasedItem )
+    ] .
+
+oa:Product
+    a owl:Class ;
+    rdfs:label "产品"@zh ;
+    rdfs:comment "组成结构的根，不再有上级物料；同时是物料（裁决 #15）。服务 CQ-01/02/03/07/08。"@zh ;
+    rdfs:subClassOf oa:InHouseItem .
+
+oa:InHouseItem
+    a owl:Class ;
+    rdfs:label "自制件"@zh ;
+    rdfs:comment "制造方式标签之一：自己生产，含成品（产品）与组合组件（业务方 2026-12-05、P3）。服务 CQ-06。"@zh ;
+    rdfs:subClassOf oa:Material ;
+    owl:disjointWith oa:PurchasedItem .
+
+oa:PurchasedItem
+    a owl:Class ;
+    rdfs:label "外购物料"@zh ;
+    rdfs:comment "制造方式标签之二：采购获得（外协=委外=外购生产，视同一致）。是组成结构的叶子、不带下级（业务方 2026-12-05、P4/P9）。服务 CQ-04/06。"@zh ;
+    rdfs:subClassOf oa:Material .
+
+### ------------------------------------------------------------ 类：库存
+
+oa:Stock
+    a owl:Class ;
+    rdfs:label "库存"@zh ;
+    rdfs:comment "已完工或已入库、可立即动用的数量载体；不含在制、不含在途（裁决 #13 口径 A）。服务 CQ-02/03/08。"@zh .
+
+oa:FinishedStock
+    a owl:Class ;
+    rdfs:label "成品库存"@zh ;
+    rdfs:comment "挂在产品上的库存，其数量即「当前可供应量」。服务 CQ-02/03。"@zh ;
+    rdfs:subClassOf oa:Stock ;
+    owl:disjointWith oa:MaterialStock .
+
+oa:MaterialStock
+    a owl:Class ;
+    rdfs:label "物料库存"@zh ;
+    rdfs:comment "挂在非产品物料上的库存，是计算「按物料库存可生产数」的唯一输入。服务 CQ-03/08。"@zh ;
+    rdfs:subClassOf oa:Stock .
+
+### ------------------------------------------------------------ 类：状态 / 需求 / 用量
+
+oa:MaterialStatus
+    a owl:Class ;
+    rdfs:label "物料状态"@zh ;
+    rdfs:comment "7 值单一枚举（裁决 #10）：已生产、物料已齐套可生产、依赖物料未齐套、依赖物料已入库、依赖物料采购中、依赖物料待申请采购、依赖物料需求确认。服务 CQ-05。"@zh ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:oneOf (
+            oa:StatusProduced
+            oa:StatusReadyToProduce
+            oa:StatusDependencyNotReady
+            oa:StatusDependencyInStock
+            oa:StatusDependencyPurchasing
+            oa:StatusDependencyToRequest
+            oa:StatusDependencyDemandConfirmed
+        )
+    ] .
+
+oa:DemandForecast
+    a owl:Class ;
+    rdfs:label "需求预测"@zh ;
+    rdfs:comment "一次需求（单号、数量、要求交期）。CQ-01 的输入绑定、CQ-04 的「所属需求单」都取自这里。"@zh .
+
+oa:MaterialUsage
+    a owl:Class ;
+    rdfs:label "物料用量"@zh ;
+    rdfs:comment "某产品每生产 1 套对某外购物料的总用量（沿组成结构连乘再求和）。SPARQL 1.1 无法沿可变长路径做乘法，故在数据层预计算。服务 CQ-01/03/08。"@zh .
+
+### ------------------------------------------------------------ 状态个体（7 值，裁决 #10）
+
+oa:StatusProduced a owl:NamedIndividual, oa:MaterialStatus ; rdfs:label "已生产"@zh ;
+    rdfs:comment "自制件已完工（产品指已有成品库存）。"@zh .
+oa:StatusReadyToProduce a owl:NamedIndividual, oa:MaterialStatus ; rdfs:label "物料已齐套可生产"@zh ;
+    rdfs:comment "下级物料全部已入库，可下达正式排产。"@zh .
+oa:StatusDependencyNotReady a owl:NamedIndividual, oa:MaterialStatus ; rdfs:label "依赖物料未齐套"@zh ;
+    rdfs:comment "存在未入库的下级物料。"@zh .
+oa:StatusDependencyInStock a owl:NamedIndividual, oa:MaterialStatus ; rdfs:label "依赖物料已入库"@zh ;
+    rdfs:comment "外购物料已入库；与「齐套」不等价（齐套看全部下级）。"@zh .
+oa:StatusDependencyPurchasing a owl:NamedIndividual, oa:MaterialStatus ; rdfs:label "依赖物料采购中"@zh ;
+    rdfs:comment "PO 已下、货未到（在途）。"@zh .
+oa:StatusDependencyToRequest a owl:NamedIndividual, oa:MaterialStatus ; rdfs:label "依赖物料待申请采购"@zh ;
+    rdfs:comment "尚未下 PO（原「待采购」，按 modified 改名）。"@zh .
+oa:StatusDependencyDemandConfirmed a owl:NamedIndividual, oa:MaterialStatus ; rdfs:label "依赖物料需求确认"@zh ;
+    rdfs:comment "需求已确认、尚未进入待申请采购。"@zh .
+
+### ------------------------------------------------------------ 对象属性
+
+oa:hasChildMaterial
+    a owl:ObjectProperty ;
+    rdfs:label "组成下级物料"@zh ;
+    rdfs:comment "结构组成，上级→下级（S2：下级组成上级）。服务 CQ-07 展开、CQ-08 齐套递归。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range oa:Material ;
+    owl:inverseOf oa:hasParentMaterial .
+
+oa:hasParentMaterial
+    a owl:ObjectProperty ;
+    rdfs:label "上级物料"@zh ;
+    rdfs:comment "结构组成的反方向，下级→上级。服务 CQ-07 反查至产品根。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range oa:Material .
+
+oa:dependsOn
+    a owl:ObjectProperty ;
+    rdfs:label "依赖下级物料"@zh ;
+    rdfs:comment "可用性依赖，上级→下级（S3），与「组成」是两条独立关系（P2）：组成是结构事实，依赖是供给约束。CQ-07 明令不得用它做产品反查。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range oa:Material .
+
+oa:hasStock
+    a owl:ObjectProperty ;
+    rdfs:label "拥有库存"@zh ;
+    rdfs:comment "物料到库存节点的唯一入口；产品挂成品库存，其余物料挂物料库存。服务 CQ-02/03/08。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range oa:Stock .
+
+oa:hasStatus
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "当前状态"@zh ;
+    rdfs:comment "物料当前取 7 值之一（单值）。服务 CQ-05。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range oa:MaterialStatus .
+
+oa:usageOfProduct
+    a owl:ObjectProperty ;
+    rdfs:label "用量所属产品"@zh ;
+    rdfs:comment "物料用量节点归属的产品。服务 CQ-01/03/08。"@zh ;
+    rdfs:domain oa:MaterialUsage ;
+    rdfs:range oa:Product .
+
+oa:usageOfMaterial
+    a owl:ObjectProperty ;
+    rdfs:label "用量对应物料"@zh ;
+    rdfs:comment "物料用量节点对应的外购物料。服务 CQ-01/03/08。"@zh ;
+    rdfs:domain oa:MaterialUsage ;
+    rdfs:range oa:PurchasedItem .
+
+oa:forecastProduct
+    a owl:ObjectProperty ;
+    rdfs:label "需求对应产品"@zh ;
+    rdfs:comment "需求预测指向的产品。服务 CQ-01/04。"@zh ;
+    rdfs:domain oa:DemandForecast ;
+    rdfs:range oa:Product .
+
+### ------------------------------------------------------------ 数据属性
+
+oa:materialCode
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "物料编码"@zh ;
+    rdfs:comment "8 位定长 [A-Z]{2}[0-9]{6}，PR=产品、MT=物料，后 6 位全库唯一（S6）。服务全部 CQ。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range xsd:string .
+
+oa:materialName
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "物料名称"@zh ;
+    rdfs:comment "规格化名称（含规格与单位后缀，如「标贴 20×10-2」）。服务 CQ-01/04/05/06/07。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range xsd:string .
+
+oa:unitName
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "计量单位"@zh ;
+    rdfs:comment "物料自身的计量单位（套/件/个/片/米…）。服务 CQ-01 数量单位。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range xsd:string .
+
+oa:materialLevel
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "物料层级"@zh ;
+    rdfs:comment "组成结构中的层号 1~5（业务方 2026-12-05：3-5 级的「级」指物料层级）。产品为 1。服务 CQ-04/07。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range xsd:integer .
+
+oa:poIssued
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "是否已下采购PO"@zh ;
+    rdfs:comment "只对外购物料成立；为 false 即「未下 PO」。服务 CQ-04。"@zh ;
+    rdfs:domain oa:PurchasedItem ;
+    rdfs:range xsd:boolean .
+
+oa:procurementLeadDays
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "采购提前期天"@zh ;
+    rdfs:comment "外购物料下单到入库的天数。服务 CQ-01 最早可交付日推算。"@zh ;
+    rdfs:domain oa:PurchasedItem ;
+    rdfs:range xsd:integer .
+
+oa:productionLeadDays
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "自制提前期天"@zh ;
+    rdfs:comment "自制件从开工到完工的天数。服务 CQ-01 最早可交付日推算。"@zh ;
+    rdfs:domain oa:InHouseItem ;
+    rdfs:range xsd:integer .
+
+oa:wipQty
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "在制数"@zh ;
+    rdfs:comment "在制数量，只作参考，不进入口径 A 的两个数量口径。服务 CQ-01 的上下文说明。"@zh ;
+    rdfs:domain oa:Material ;
+    rdfs:range xsd:integer .
+
+oa:transitQty
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "在途数"@zh ;
+    rdfs:comment "在途数量，只作预计参考，不进入可供应量、不参与齐套（齐套只认已入库）。服务 CQ-01。"@zh ;
+    rdfs:domain oa:PurchasedItem ;
+    rdfs:range xsd:integer .
+
+oa:transitEta
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "在途预计到货日"@zh ;
+    rdfs:comment "在途批次的预计到货日期。服务 CQ-01 最早可交付日推算。"@zh ;
+    rdfs:domain oa:PurchasedItem ;
+    rdfs:range xsd:date .
+
+oa:stockQty
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "库存数量"@zh ;
+    rdfs:comment "该库存节点可立即动用的数量（成品库存=当前可供应量；物料库存=可生产数的输入）。服务 CQ-02/03/08。"@zh ;
+    rdfs:domain oa:Stock ;
+    rdfs:range xsd:integer .
+
+oa:forecastNo
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "需求单号"@zh ;
+    rdfs:comment "需求预测的单据编号。服务 CQ-01/04。"@zh ;
+    rdfs:domain oa:DemandForecast ;
+    rdfs:range xsd:string .
+
+oa:demandQty
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "需求数量"@zh ;
+    rdfs:comment "该需求要求的产品套数。服务 CQ-01。"@zh ;
+    rdfs:domain oa:DemandForecast ;
+    rdfs:range xsd:integer .
+
+oa:requiredDate
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "要求交期"@zh ;
+    rdfs:comment "客户要求交付日期。服务 CQ-01。"@zh ;
+    rdfs:domain oa:DemandForecast ;
+    rdfs:range xsd:date .
+
+oa:unitUsage
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:label "单套用量"@zh ;
+    rdfs:comment "该产品每 1 套需要该外购物料的数量（Σ 路径连乘）。服务 CQ-01/03/08。"@zh ;
+    rdfs:domain oa:MaterialUsage ;
+    rdfs:range xsd:integer .

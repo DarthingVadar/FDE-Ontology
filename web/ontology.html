@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>本体能力 · OntologyWorkshop</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">OW</div>
+        <div><strong>OntologyWorkshop</strong><span>无人机制造业务本体</span></div>
+      </div>
+      <nav class="nav">
+        <a href="/" data-page="ask"><span class="nav-ico">◍</span>智能体问答</a>
+        <a href="/ontology.html" data-page="ontology"><span class="nav-ico">◈</span>本体能力</a>
+        <a href="/supplychain.html" data-page="supplychain"><span class="nav-ico">⇄</span>供应链本体</a>
+        <a href="/kg.html" data-page="kg"><span class="nav-ico">⌘</span>知识图谱</a>
+        <a href="/dashboard.html" data-page="dashboard"><span class="nav-ico">▤</span>指标驾驶舱</a>
+        <a href="/review.html" data-page="review"><span class="nav-ico">✓</span>人工审核</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="side-chip" id="sideStatus">连接中…</div>
+        <a class="side-link" href="/docs" target="_blank" rel="noopener">API 文档 ↗</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="navToggle" aria-label="打开导航">☰</button>
+        <div>
+          <h1>本体能力</h1>
+          <div class="sub">概念层 · 示例数据 · CQ 回归 · SHACL 校验 · 只读 SPARQL</div>
+        </div>
+        <div class="chips" id="statusChips"></div>
+      </header>
+
+      <div class="content">
+        <div class="tabs" id="tabs">
+          <button class="tab active" data-tab="summary">概念层</button>
+          <button class="tab" data-tab="data">示例数据</button>
+          <button class="tab" data-tab="cq">CQ 回归</button>
+          <button class="tab" data-tab="shacl">SHACL</button>
+          <button class="tab" data-tab="sparql">SPARQL</button>
+        </div>
+
+        <section class="stack" id="panel-summary">
+          <div class="kpi-grid" id="summaryKpis"></div>
+          <div class="card">
+            <div class="card-head"><h2>类</h2><span class="spacer"></span><span class="section-note">只建服务 CQ 的类；流程步骤不建模</span></div>
+            <div class="table-wrap"><table class="data" id="classTable"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>对象属性</h2></div>
+            <div class="table-wrap"><table class="data" id="objTable"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>数据属性</h2></div>
+            <div class="table-wrap"><table class="data" id="dataTable"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>状态枚举（7 值）</h2></div>
+            <div class="card-pad" id="statusList"></div>
+          </div>
+        </section>
+
+        <section class="stack hidden" id="panel-data">
+          <div class="kpi-grid" id="dataKpis"></div>
+          <div class="grid-2" id="productCards"></div>
+          <div class="card">
+            <div class="card-head"><h2>需求预测</h2><span class="spacer"></span><span class="section-note">CQ-01 的绑定输入</span></div>
+            <div class="table-wrap"><table class="data" id="forecastTable"></table></div>
+          </div>
+          <div class="grid-2">
+            <div class="card"><div class="card-head"><h2>状态分布</h2></div><div class="card-pad" id="statusBars"></div></div>
+            <div class="card"><div class="card-head"><h2>层级分布</h2></div><div class="card-pad" id="levelBars"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>物料检索</h2><span class="spacer"></span><span class="section-note" id="materialTotal"></span></div>
+            <div class="card-pad">
+              <div class="filters">
+                <div class="field"><label>编码 / 名称</label><input class="input" id="mQ" placeholder="如 标贴、MT000569" /></div>
+                <div class="field"><label>类型</label>
+                  <select class="select" id="mType"><option value="">全部</option><option value="产品">产品</option><option value="自制件">自制件（含产品）</option><option value="外购物料">外购物料</option></select>
+                </div>
+                <div class="field"><label>层级</label>
+                  <select class="select" id="mLevel"><option value="">全部</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+                </div>
+                <div class="field"><label>状态</label><select class="select" id="mStatus"><option value="">全部</option></select></div>
+                <button class="btn primary" id="mSearch">检索</button>
+              </div>
+              <div class="table-wrap" style="margin-top:12px"><table class="data" id="materialTable"></table></div>
+              <div class="row" style="margin-top:10px">
+                <button class="btn small" id="mPrev">上一页</button>
+                <button class="btn small" id="mNext">下一页</button>
+                <span class="section-note" id="mPage"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="stack hidden" id="panel-cq">
+          <div class="card">
+            <div class="card-head"><h2>CQ 回归</h2><span class="spacer"></span><span class="section-note" id="cqSummary"></span><button class="btn small" id="cqReload">重跑全部</button></div>
+            <div class="card-pad" id="cqList"></div>
+          </div>
+        </section>
+
+        <section class="stack hidden" id="panel-shacl">
+          <div class="card">
+            <div class="card-head"><h2>SHACL 校验</h2><span class="spacer"></span>
+              <button class="btn small" id="shaclWait">等待结果（约 30 秒）</button>
+              <button class="btn small" id="shaclReload">刷新</button>
+            </div>
+            <div class="card-pad" id="shaclBody"></div>
+          </div>
+        </section>
+
+        <section class="stack hidden" id="panel-sparql">
+          <div class="card">
+            <div class="card-head"><h2>只读 SPARQL</h2><span class="spacer"></span><span class="section-note">仅 SELECT / ASK / CONSTRUCT / DESCRIBE；更新语句与 SERVICE 被拒绝</span></div>
+            <div class="card-pad">
+              <textarea class="textarea" id="sparqlInput" spellcheck="false" style="min-height:150px;font-family:var(--mono);font-size:12px"></textarea>
+              <div class="row" style="margin-top:10px">
+                <button class="btn primary" id="sparqlRun">执行</button>
+                <button class="btn" id="sparqlClear">清空</button>
+                <span class="spacer grow"></span>
+                <span class="section-note">示例：</span>
+                <button class="btn small sample-q">产品清单</button>
+                <button class="btn small sample-q">状态计数</button>
+                <button class="btn small sample-q">未下 PO 计数</button>
+                <button class="btn small sample-q">组成边计数</button>
+              </div>
+              <div id="sparqlOut" style="margin-top:12px"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/common.js"></script>
+  <script src="/ontology.js"></script>
+</body>
+</html>

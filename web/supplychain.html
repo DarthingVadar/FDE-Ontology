@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>供应链本体 · OntologyWorkshop</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">OW</div>
+        <div><strong>OntologyWorkshop</strong><span>无人机制造业务本体</span></div>
+      </div>
+      <nav class="nav">
+        <a href="/" data-page="ask"><span class="nav-ico">◍</span>智能体问答</a>
+        <a href="/ontology.html" data-page="ontology"><span class="nav-ico">◈</span>本体能力</a>
+        <a href="/supplychain.html" data-page="supplychain"><span class="nav-ico">⇄</span>供应链本体</a>
+        <a href="/kg.html" data-page="kg"><span class="nav-ico">⌘</span>知识图谱</a>
+        <a href="/dashboard.html" data-page="dashboard"><span class="nav-ico">▤</span>指标驾驶舱</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="side-chip" id="sideStatus">连接中…</div>
+        <a class="side-link" href="/docs" target="_blank" rel="noopener">API 文档 ↗</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="navToggle" aria-label="打开导航">☰</button>
+        <div>
+          <h1>供应链本体</h1>
+          <div class="sub">供应商—物料—运输线路 · 单源风险 · 区域集中 · 提前期</div>
+        </div>
+        <div class="chips" id="statusChips"></div>
+      </header>
+
+      <div class="content">
+        <div class="tabs" id="tabs">
+          <button class="tab active" data-tab="summary">概念层</button>
+          <button class="tab" data-tab="network">供应商网络</button>
+          <button class="tab" data-tab="cq">CQ 回归</button>
+          <button class="tab" data-tab="shacl">SHACL</button>
+          <button class="tab" data-tab="sparql">SPARQL</button>
+        </div>
+
+        <section class="stack" id="panel-summary">
+          <div class="kpi-grid" id="scKpis"></div>
+          <div class="card">
+            <div class="card-head"><h2>类</h2><span class="spacer"></span><span class="section-note">供货方案是关系实体；不建订单与流程</span></div>
+            <div class="table-wrap"><table class="data" id="scClassTable"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>对象属性</h2></div>
+            <div class="table-wrap"><table class="data" id="scObjTable"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>数据属性</h2></div>
+            <div class="table-wrap"><table class="data" id="scDataTable"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>枚举</h2><span class="spacer"></span><span class="section-note">准入状态 / 供货角色 / 运输方式 / 风险等级</span></div>
+            <div class="card-pad" id="scEnumList"></div>
+          </div>
+        </section>
+
+        <section class="stack hidden" id="panel-network">
+          <div class="kpi-grid" id="scNetKpis"></div>
+          <div class="grid-2" id="scProductCards"></div>
+          <div class="grid-2">
+            <div class="card"><div class="card-head"><h2>区域分布</h2><span class="spacer"></span><span class="section-note">供应商 / 可接单方案</span></div><div class="card-pad" id="scRegionBars"></div></div>
+            <div class="card"><div class="card-head"><h2>风险与角色</h2><span class="spacer"></span><span class="section-note">供应商风险 / 供货方案角色</span></div><div class="card-pad" id="scRiskBars"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>单源物料（高风险优先）</h2><span class="spacer"></span><span class="section-note" id="scSingleNote"></span></div>
+            <div class="table-wrap"><table class="data" id="scSingleTable"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>物料供货方案查询</h2><span class="spacer"></span><span class="section-note">输入外购物料编码，查看主供/备选、份额与提前期</span></div>
+            <div class="card-pad">
+              <div class="filters">
+                <div class="field"><label>物料编码</label><input class="input" id="scMaterial" placeholder="MT000569" /></div>
+                <button class="btn primary" id="scLookup">查询供货方案</button>
+              </div>
+              <div id="scLookupResult" style="margin-top:12px"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>供应商</h2><span class="spacer"></span><span class="section-note" id="scSupplierTotal"></span></div>
+            <div class="card-pad">
+              <div class="filters">
+                <div class="field"><label>编码 / 名称</label><input class="input" id="scSupQ" placeholder="SUP0009、华东" /></div>
+                <div class="field"><label>区域</label><select class="select" id="scSupRegion"><option value="">全部</option></select></div>
+                <div class="field"><label>风险</label><select class="select" id="scSupRisk"><option value="">全部</option><option value="RiskHigh">高</option><option value="RiskMedium">中</option><option value="RiskLow">低</option></select></div>
+                <button class="btn primary" id="scSupSearch">检索</button>
+              </div>
+              <div class="table-wrap" style="margin-top:12px"><table class="data" id="scSupplierTable"></table></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="stack hidden" id="panel-cq">
+          <div class="card">
+            <div class="card-head"><h2>供应链 CQ 回归</h2><span class="spacer"></span><span class="section-note" id="scCqSummary"></span><button class="btn small" id="scCqReload">重跑全部</button></div>
+            <div class="card-pad" id="scCqList"></div>
+          </div>
+        </section>
+
+        <section class="stack hidden" id="panel-shacl">
+          <div class="card">
+            <div class="card-head"><h2>SHACL 校验</h2><span class="spacer"></span>
+              <button class="btn small" id="scShaclWait">等待结果</button>
+              <button class="btn small" id="scShaclReload">刷新</button>
+            </div>
+            <div class="card-pad" id="scShaclBody"></div>
+          </div>
+        </section>
+
+        <section class="stack hidden" id="panel-sparql">
+          <div class="card">
+            <div class="card-head"><h2>只读 SPARQL</h2><span class="spacer"></span><span class="section-note">查询图含产品本体与 BOM；更新语句与 SERVICE 被拒绝</span></div>
+            <div class="card-pad">
+              <textarea class="textarea" id="scSparqlInput" spellcheck="false" style="min-height:150px;font-family:var(--mono);font-size:12px"></textarea>
+              <div class="row" style="margin-top:10px">
+                <button class="btn primary" id="scSparqlRun">执行</button>
+                <button class="btn" id="scSparqlClear">清空</button>
+                <span class="spacer grow"></span>
+                <span class="section-note">示例：</span>
+                <button class="btn small sc-sample-q">供应商清单</button>
+                <button class="btn small sc-sample-q">单源物料计数</button>
+                <button class="btn small sc-sample-q">区域分布</button>
+                <button class="btn small sc-sample-q">高风险主供</button>
+              </div>
+              <div id="scSparqlOut" style="margin-top:12px"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/common.js"></script>
+  <script src="/supplychain.js"></script>
+</body>
+</html>
